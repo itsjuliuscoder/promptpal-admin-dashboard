@@ -467,10 +467,21 @@ function FeedbackDetailForm({
           <p className="admin-eyebrow">Subject</p>
           <p className="font-semibold text-[color:var(--admin-text)]">{feedback.subject}</p>
         </div>
-        <div className="mt-4">
-          <p className="admin-eyebrow">Message</p>
-          <p className="mt-1 whitespace-pre-wrap text-[color:var(--admin-text-soft)]">{feedback.message}</p>
-        </div>
+        {feedback.surveySections?.length ? (
+          feedback.surveySections.map((section) => (
+            <section key={section.title} className="mt-4 border-t border-[color:var(--admin-border)] pt-4">
+              <h3 className="admin-eyebrow">{section.title}</h3>
+              {section.items.map((item) => (
+                <p key={item} className="mt-1 whitespace-pre-wrap break-words text-[color:var(--admin-text-soft)]">{item}</p>
+              ))}
+            </section>
+          ))
+        ) : (
+          <div className="mt-4">
+            <p className="admin-eyebrow">Message</p>
+            <p className="mt-1 whitespace-pre-wrap text-[color:var(--admin-text-soft)]">{feedback.message}</p>
+          </div>
+        )}
         <details className="mt-4">
           <summary className="cursor-pointer font-semibold text-[color:var(--admin-text)]">Metadata</summary>
           <pre className="mt-2 max-h-48 overflow-auto rounded-lg bg-[color:var(--admin-bg)] p-3 text-xs text-[color:var(--admin-text-soft)]">

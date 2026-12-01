@@ -331,6 +331,10 @@ export interface AdminFeedbackItem {
   metadata?: Record<string, unknown>;
   resolvedAt?: string | null;
   statusUpdatedAt?: string | null;
+  /** Answers from the public product survey; absent on other feedback. */
+  survey?: Record<string, unknown>;
+  /** The survey answers as readable sections, sent with a single item. */
+  surveySections?: { title: string; items: string[] }[];
   createdAt: string;
   updatedAt: string;
 }
