@@ -7,6 +7,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import "@/lib/config/axios-config";
 import "@/app/globals.css";
 import AdminSidebar from "@/components/admin/AdminSidebar";
+import {SectionLinks} from "@/components/admin/sections";
 import AdminHeader from "@/components/admin/AdminHeader";
 import { AdminAuthProvider } from "@/lib/auth/AdminAuthProvider";
 import ProtectedAdminRoute from "@/components/admin/ProtectedAdminRoute";
@@ -97,6 +98,7 @@ export default function RootLayout({
                     exit={{ opacity: 0, y: -20 }}
                     transition={{ duration: 0.5 }}
                   >
+                    {!isLoginRoute && <SectionLinks />}
                     {children}
                   </motion.div>
                 </main>

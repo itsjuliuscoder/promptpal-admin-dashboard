@@ -2,10 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  FiAlertTriangle,
   FiClock,
-  FiLock,
-  FiMail,
   FiRefreshCw,
   FiSave,
   FiSettings,
@@ -18,7 +15,8 @@ import { CardSkeleton } from "@/components/shared/LoadingSkeleton";
 import SectionWorkspace, {
   WorkspaceSectionItem,
 } from "@/components/shared/SectionWorkspace";
-import { PreviewNotice, ToggleCard } from "@/components/shared/AdminWidgets";
+import { DashboardControls } from "@/components/admin/DashboardControls";
+import { ToggleCard } from "@/components/shared/AdminWidgets";
 import { useSectionQueryState } from "@/lib/hooks/useSectionQueryState";
 import { adminService } from "@/lib/services/adminService";
 
@@ -29,18 +27,9 @@ type GeneralFormState = {
   footerText: string;
   logoUrl: string;
   primaryColor: string;
-  platformUrl: string;
-  adminUrl: string;
-  timezone: string;
 };
 
 type FeatureFlagState = Record<string, boolean>;
-type AuthPreviewState = {
-  sessionTimeout: string;
-  maxAttempts: string;
-  requireEmailVerification: boolean;
-  forceLogoutOnPasswordChange: boolean;
-};
 
 const DEFAULT_GENERAL_STATE: GeneralFormState = {
   platformName: "PromptPal",
@@ -49,16 +38,6 @@ const DEFAULT_GENERAL_STATE: GeneralFormState = {
   footerText: "",
   logoUrl: "",
   primaryColor: "#c95b2b",
-  platformUrl: "https://promptpal.app",
-  adminUrl: "https://admin.promptpal.app",
-  timezone: "UTC (Coordinated Universal Time)",
-};
-
-const DEFAULT_AUTH_PREVIEW: AuthPreviewState = {
-  sessionTimeout: "1440",
-  maxAttempts: "5",
-  requireEmailVerification: true,
-  forceLogoutOnPasswordChange: true,
 };
 
 const FEATURE_FLAGS = [
@@ -95,16 +74,14 @@ const FEATURE_FLAGS = [
   {
     key: "personal_brain_runtime_beta",
     title: "Personal Brain runtime (beta)",
-    description: "Enable chat, memory, actions, and routines for Personal Brain.",
+    description:
+      "Enable chat, memory, actions, and routines for Personal Brain.",
   },
 ];
 
 const SECTION_ITEMS: WorkspaceSectionItem[] = [
   { id: "general", label: "General", icon: <FiSettings size={18} /> },
   { id: "platform", label: "Platform", icon: <FiClock size={18} /> },
-  { id: "auth", label: "Auth & login", icon: <FiLock size={18} /> },
-  { id: "email", label: "Email / SMTP", icon: <FiMail size={18} /> },
-  { id: "danger", label: "Danger zone", icon: <FiAlertTriangle size={18} /> },
 ];
 
 function normalizeSettings(raw: any): GeneralFormState {
@@ -119,9 +96,6 @@ function normalizeSettings(raw: any): GeneralFormState {
     logoUrl: raw?.branding?.logoUrl || DEFAULT_GENERAL_STATE.logoUrl,
     primaryColor:
       raw?.branding?.primaryColor || DEFAULT_GENERAL_STATE.primaryColor,
-    platformUrl: DEFAULT_GENERAL_STATE.platformUrl,
-    adminUrl: DEFAULT_GENERAL_STATE.adminUrl,
-    timezone: DEFAULT_GENERAL_STATE.timezone,
   };
 }
 
@@ -169,8 +143,6 @@ export default function AdminSettingsPage() {
   const [platformInitial, setPlatformInitial] = useState<FeatureFlagState>(() =>
     normalizeFlags([]),
   );
-  const [authPreview, setAuthPreview] =
-    useState<AuthPreviewState>(DEFAULT_AUTH_PREVIEW);
 
   const loadSettings = async () => {
     try {
@@ -212,10 +184,6 @@ export default function AdminSettingsPage() {
     JSON.stringify(generalForm) !== JSON.stringify(generalInitial);
   const platformChanged =
     JSON.stringify(platformFlags) !== JSON.stringify(platformInitial);
-  const previewOnly =
-    activeSection === "auth" ||
-    activeSection === "email" ||
-    activeSection === "danger";
 
   const canSave =
     !saving &&
@@ -240,10 +208,6 @@ export default function AdminSettingsPage() {
     if (activeSection === "platform") {
       setPlatformFlags(platformInitial);
       return;
-    }
-
-    if (activeSection === "auth") {
-      setAuthPreview(DEFAULT_AUTH_PREVIEW);
     }
   };
 
@@ -499,47 +463,6 @@ export default function AdminSettingsPage() {
                 />
               </div>
 
-              <PreviewNotice message="Platform URL, admin panel URL, and default user timezone are displayed from the design but are not backed by the current admin settings API. They remain visible as read-only placeholders in this pass." />
-
-              <div className="admin-field-grid">
-                <div className="admin-field-stack">
-                  <label className="admin-field-label" htmlFor="platform-url">
-                    Platform URL
-                  </label>
-                  <input
-                    id="platform-url"
-                    className="admin-input"
-                    value={generalForm.platformUrl}
-                    readOnly
-                  />
-                </div>
-                <div className="admin-field-stack">
-                  <label className="admin-field-label" htmlFor="admin-url">
-                    Admin panel URL
-                  </label>
-                  <input
-                    id="admin-url"
-                    className="admin-input"
-                    value={generalForm.adminUrl}
-                    readOnly
-                  />
-                </div>
-                <div className="admin-field-stack md:col-span-2">
-                  <label
-                    className="admin-field-label"
-                    htmlFor="default-timezone"
-                  >
-                    Default user timezone
-                  </label>
-                  <input
-                    id="default-timezone"
-                    className="admin-input"
-                    value={generalForm.timezone}
-                    readOnly
-                  />
-                </div>
-              </div>
-
               <div className="flex flex-wrap gap-3">
                 <button
                   type="button"
@@ -605,118 +528,8 @@ export default function AdminSettingsPage() {
           </SectionCard>
         ) : null}
 
-        {activeSection === "auth" ? (
-          <SectionCard
-            title="Auth & login"
-            description="Authentication providers, session settings, and account protection rules."
-          >
-            <div className="space-y-6">
-              <PreviewNotice message="These controls match the new admin design, but the current backend does not expose persistence for auth/session configuration yet." />
-
-              <div className="admin-field-grid">
-                <div className="admin-field-stack">
-                  <label
-                    className="admin-field-label"
-                    htmlFor="session-timeout"
-                  >
-                    Session timeout (minutes)
-                  </label>
-                  <input
-                    id="session-timeout"
-                    className="admin-input"
-                    value={authPreview.sessionTimeout}
-                    onChange={(event) =>
-                      setAuthPreview((current) => ({
-                        ...current,
-                        sessionTimeout: event.target.value,
-                      }))
-                    }
-                  />
-                  <p className="admin-field-hint">
-                    0 = never expire. Default is 1440 (24 hours).
-                  </p>
-                </div>
-                <div className="admin-field-stack">
-                  <label className="admin-field-label" htmlFor="max-attempts">
-                    Max login attempts
-                  </label>
-                  <input
-                    id="max-attempts"
-                    className="admin-input"
-                    value={authPreview.maxAttempts}
-                    onChange={(event) =>
-                      setAuthPreview((current) => ({
-                        ...current,
-                        maxAttempts: event.target.value,
-                      }))
-                    }
-                  />
-                  <p className="admin-field-hint">
-                    Accounts are temporarily locked after this many failed
-                    attempts.
-                  </p>
-                </div>
-              </div>
-
-              <div className="space-y-4">
-                <ToggleCard
-                  title="Require email verification"
-                  description="New users must verify email before accessing the platform."
-                  checked={authPreview.requireEmailVerification}
-                  onChange={(checked) =>
-                    setAuthPreview((current) => ({
-                      ...current,
-                      requireEmailVerification: checked,
-                    }))
-                  }
-                />
-                <ToggleCard
-                  title="Force logout on password change"
-                  description="Revoke all active sessions when a user changes their password."
-                  checked={authPreview.forceLogoutOnPasswordChange}
-                  onChange={(checked) =>
-                    setAuthPreview((current) => ({
-                      ...current,
-                      forceLogoutOnPasswordChange: checked,
-                    }))
-                  }
-                />
-              </div>
-            </div>
-          </SectionCard>
-        ) : null}
-
-        {activeSection === "email" ? (
-          <SectionCard
-            title="Email / SMTP"
-            description="Mail delivery, sender infrastructure, and operational email controls."
-          >
-            <PreviewNotice
-              title="Backend hookup pending"
-              message="The current admin API supports basic email sender metadata, but it does not expose SMTP host, credentials, or test-send configuration. This section is intentionally shipped as a placeholder."
-            />
-          </SectionCard>
-        ) : null}
-
-        {activeSection === "danger" ? (
-          <SectionCard
-            title="Danger zone"
-            description="Destructive platform-wide actions and irreversible maintenance controls."
-          >
-            <PreviewNotice
-              title="Protected from unsupported actions"
-              message="No destructive settings or teardown flows are implemented in this pass. The backend does not expose safe admin APIs for these actions yet, so this section remains informational."
-            />
-          </SectionCard>
-        ) : null}
+        {activeSection === "general" && <DashboardControls timezone />}
       </SectionWorkspace>
-
-      {previewOnly ? (
-        <div className="admin-preview-notice">
-          Save is intentionally disabled for this section because the backend
-          does not expose persistence for it yet.
-        </div>
-      ) : null}
     </div>
   );
 }

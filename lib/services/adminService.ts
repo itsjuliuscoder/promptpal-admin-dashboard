@@ -289,6 +289,7 @@ export interface PublicRefinementAnalyticsData {
 }
 
 export interface AdminOverviewData {
+  asOf?: string;
   kpis: Array<{ key: string; label: string; value: number; unit?: string }>;
   promptsByStatus?: Record<string, number>;
   platformStatus: {
@@ -350,120 +351,49 @@ export type AdminFeedbackUpdatePayload = Partial<
   Pick<AdminFeedbackItem, "category" | "priority" | "status" | "adminNotes">
 >;
 
-export type CreatorApplicationStatus = "pending" | "invited" | "rejected";
-export type CreatorSubmissionStatus = "pending" | "approved" | "rejected";
+export type FeatureRequestStatus = "open" | "under_review" | "planned" | "in_progress" | "shipped" | "declined";
+export type FeatureRequestCategory = "prompts" | "refine" | "extension" | "integrations" | "teams" | "agents" | "other";
 
-export interface CreatorApplication {
-  id: string;
+export interface AdminFeatureRequestAuthor {
+  _id: string | null;
   name: string;
-  email: string;
-  primaryPlatform: "x" | "instagram" | "tiktok";
-  handle: string;
-  followerRange: string;
-  contentNiche: string[];
-  motivation: string;
-  recentPostUrl: string;
-  status: CreatorApplicationStatus;
-  reviewerNotes: string;
-  reviewedAt: string | null;
-  createdAt: string;
-  updatedAt: string;
+  email?: string | null;
+  avatar?: string | null;
 }
 
-export interface CreatorSubmissionBrief {
-  id: string;
+export interface AdminFeatureRequest {
+  _id: string;
   title: string;
-  pointsReward: number;
-  platform: string;
-  format: string;
-}
-
-export interface CreatorSubmissionCreator {
-  id: string;
-  name: string;
-  email: string;
-  tier: string;
-}
-
-export interface CreatorSubmission {
-  id: string;
-  creatorId: string;
-  creator: CreatorSubmissionCreator | null;
-  briefId: string;
-  brief: CreatorSubmissionBrief | null;
-  platform: string;
-  contentUrl: string;
-  captionText: string;
-  screenshotUrl: string | null;
-  status: CreatorSubmissionStatus;
-  pointsAwarded: number;
-  reviewerNotes: string;
-  submittedAt: string;
-  reviewedAt: string | null;
-}
-
-export interface CreatorInviteResult {
-  invitation: {
-    id: string;
-    email: string;
-    applicationId: string | null;
-    status: string;
-    expiresAt: string;
-    acceptedAt?: string | null;
-    activationUrl?: string;
-  };
-}
-
-export interface CommunityCmsItem {
-  id: string;
-  slug?: string;
-  title?: string;
-  name?: string;
-  description?: string;
-  content?: string;
-  body?: string;
-  topicSlug?: string;
-  tags?: string[];
-  categories?: string[];
-  contentType?: string;
-  qualityState?: string;
-  moderationStatus?: string;
-  isActive?: boolean;
-  isFeatured?: boolean;
-  featuredRank?: number | null;
-  curationLabel?: string;
-  verified?: boolean;
-  official?: boolean;
-  author?: { id: string; name: string; email?: string; avatar?: string | null } | null;
-  stats?: Record<string, number>;
-  updatedAt?: string;
-  publishedAt?: string;
-}
-
-export interface CommunityCmsTopic {
-  id: string;
-  _id?: string;
-  slug: string;
-  name: string;
   description: string;
-  icon?: string;
-  accent?: string;
-  order?: number;
-  active?: boolean;
+  category: FeatureRequestCategory;
+  status: FeatureRequestStatus;
+  upvotes: number;
+  downvotes: number;
+  score: number;
+  commentCount: number;
+  hidden: boolean;
+  mergedInto: string | null;
+  adminNote: string;
+  author: AdminFeatureRequestAuthor | null;
+  createdAt: string;
+  statusUpdatedAt: string | null;
+  shippedAt: string | null;
 }
 
-export interface CommunityCmsReport {
-  id: string;
-  targetType: string;
-  targetId: string;
-  reason: string;
-  details?: string;
-  status: string;
-  reporter?: { id: string; name?: string; email?: string } | null;
-  createdAt?: string;
-  resolvedAt?: string | null;
-  resolution?: string;
+export interface AdminFeatureRequestComment {
+  _id: string;
+  body: string;
+  isAdminReply: boolean;
+  hidden: boolean;
+  author: AdminFeatureRequestAuthor | null;
+  createdAt: string;
 }
+
+export type AdminFeatureRequestDetail = AdminFeatureRequest & { comments: AdminFeatureRequestComment[] };
+
+export type AdminFeatureRequestUpdatePayload = Partial<
+  Pick<AdminFeatureRequest, "status" | "adminNote" | "hidden" | "category" | "title">
+>;
 
 // ── AI credits ────────────────────────────────────────────────────────────────────────────────
 /** "wallet" credits never expire; "monthly" credits only count for the current billing month. */
@@ -915,68 +845,36 @@ export const adminService = {
     const response = await axios.patch(`/admin/feedback/${feedbackId}`, payload);
     return response.data as { success: boolean; feedback: AdminFeedbackItem; message?: string };
   },
+  getFeatureRequests: async (params?: Record<string, string | number | undefined>) => {
+    const response = await axios.get("/admin/feature-requests", { params });
+    return response.data.data as { items: AdminFeatureRequest[]; total: number; page: number; limit: number };
+  },
+  getFeatureRequestById: async (id: string) => {
+    const response = await axios.get(`/admin/feature-requests/${encodeURIComponent(id)}`);
+    return response.data.data as AdminFeatureRequestDetail;
+  },
+  updateFeatureRequest: async (id: string, payload: AdminFeatureRequestUpdatePayload) => {
+    const response = await axios.patch(`/admin/feature-requests/${encodeURIComponent(id)}`, payload);
+    return response.data.data as AdminFeatureRequest;
+  },
+  mergeFeatureRequest: async (id: string, targetId: string) => {
+    const response = await axios.post(`/admin/feature-requests/${encodeURIComponent(id)}/merge`, { targetId });
+    return response.data.data as { source: AdminFeatureRequest; target: AdminFeatureRequest; movedVotes: number };
+  },
+  replyToFeatureRequest: async (id: string, body: string) => {
+    const response = await axios.post(`/admin/feature-requests/${encodeURIComponent(id)}/comments`, { body });
+    return response.data.data as AdminFeatureRequestComment;
+  },
+  setFeatureRequestCommentHidden: async (commentId: string, hidden: boolean) => {
+    const response = await axios.patch(`/admin/feature-request-comments/${encodeURIComponent(commentId)}`, { hidden });
+    return response.data.data as AdminFeatureRequestComment;
+  },
   getCollectionStats: async () => {
     const response = await axios.get("/admin/collections/stats");
     return response.data;
   },
   getTemplateStats: async () => {
     const response = await axios.get("/admin/templates/stats");
-    return response.data;
-  },
-  getCommunityOverview: async () => {
-    const response = await axios.get("/admin/community/overview");
-    return response.data as { success: boolean; data: { counts: Record<string, number>; featuredSlots: number } };
-  },
-  getCommunityPrompts: async (params?: Record<string, string | number | undefined>) => {
-    const response = await axios.get("/admin/community/prompts", { params });
-    return response.data as { success: boolean; items: CommunityCmsItem[]; pagination?: any };
-  },
-  updateCommunityPrompt: async (id: string, payload: Record<string, unknown>) => {
-    const response = await axios.patch(`/admin/community/prompts/${id}`, payload);
-    return response.data as { success: boolean; prompt: CommunityCmsItem };
-  },
-  getCommunityDiscussions: async (params?: Record<string, string | number | undefined>) => {
-    const response = await axios.get("/admin/community/discussions", { params });
-    return response.data as { success: boolean; items: CommunityCmsItem[]; pagination?: any };
-  },
-  updateCommunityDiscussion: async (id: string, payload: Record<string, unknown>) => {
-    const response = await axios.patch(`/admin/community/discussions/${id}`, payload);
-    return response.data as { success: boolean; discussion: CommunityCmsItem };
-  },
-  getCommunityMcpServers: async (params?: Record<string, string | number | undefined>) => {
-    const response = await axios.get("/admin/community/mcp-servers", { params });
-    return response.data as { success: boolean; items: CommunityCmsItem[]; pagination?: any };
-  },
-  updateCommunityMcpServer: async (id: string, payload: Record<string, unknown>) => {
-    const response = await axios.patch(`/admin/community/mcp-servers/${id}`, payload);
-    return response.data as { success: boolean; server: CommunityCmsItem };
-  },
-  getCommunityTopics: async () => {
-    const response = await axios.get("/admin/community/topics");
-    return response.data as { success: boolean; items: CommunityCmsTopic[] };
-  },
-  createCommunityTopic: async (payload: Record<string, unknown>) => {
-    const response = await axios.post("/admin/community/topics", payload);
-    return response.data as { success: boolean; topic: CommunityCmsTopic };
-  },
-  updateCommunityTopic: async (id: string, payload: Record<string, unknown>) => {
-    const response = await axios.patch(`/admin/community/topics/${id}`, payload);
-    return response.data as { success: boolean; topic: CommunityCmsTopic };
-  },
-  getCommunityFeatured: async () => {
-    const response = await axios.get("/admin/community/featured");
-    return response.data as { success: boolean; items: Array<CommunityCmsItem & { type: "prompt" | "discussion" | "mcp" }> };
-  },
-  updateCommunityFeatured: async (items: Array<{ type: string; id: string }>) => {
-    const response = await axios.put("/admin/community/featured", { items });
-    return response.data as { success: boolean; items: Array<CommunityCmsItem & { type: "prompt" | "discussion" | "mcp" }> };
-  },
-  getCommunityModeration: async (params?: Record<string, string | number | undefined>) => {
-    const response = await axios.get("/admin/community/moderation", { params });
-    return response.data as { success: boolean; reports: CommunityCmsReport[]; pagination?: any };
-  },
-  actOnCommunityReport: async (reportId: string, payload: { action: string; note?: string }) => {
-    const response = await axios.post(`/admin/community/moderation/${reportId}/action`, payload);
     return response.data;
   },
   getSystemAuthStatus: async () => {
@@ -1095,44 +993,6 @@ export const adminService = {
   cancelInvitation: async (adminId: string) => {
     const response = await axios.delete(`/admin/admins/${adminId}/cancel-invitation`);
     return response.data;
-  },
-  getCreatorApplications: async (params?: { status?: string; limit?: number }) => {
-    const response = await axios.get("/admin/creator-applications", { params });
-    return response.data as { applications: CreatorApplication[] };
-  },
-  inviteCreatorEmail: async (email: string) => {
-    const response = await axios.post("/admin/creator-applications/invite", { email });
-    return response.data as CreatorInviteResult;
-  },
-  inviteCreatorApplication: async (applicationId: string) => {
-    const response = await axios.post(
-      `/admin/creator-applications/${applicationId}/invite`
-    );
-    return response.data as CreatorInviteResult;
-  },
-  rejectCreatorApplication: async (
-    applicationId: string,
-    reviewerNotes?: string
-  ) => {
-    const response = await axios.post(
-      `/admin/creator-applications/${applicationId}/reject`,
-      { reviewerNotes: reviewerNotes || "" }
-    );
-    return response.data as { application: CreatorApplication };
-  },
-  getCreatorSubmissions: async (params?: { status?: string; limit?: number }) => {
-    const response = await axios.get("/admin/creator-submissions", { params });
-    return response.data as { submissions: CreatorSubmission[] };
-  },
-  reviewCreatorSubmission: async (
-    submissionId: string,
-    payload: { status: "approved" | "rejected"; reviewerNotes?: string }
-  ) => {
-    const response = await axios.post(
-      `/admin/creator-submissions/${submissionId}/review`,
-      payload
-    );
-    return response.data as { submission: CreatorSubmission };
   },
   listSeoPages: async (params: { batch?: string; status?: SeoPageStatusFilter; page?: number; limit?: number }) => {
     const response = await axios.get("/admin/seo-pages", { params });

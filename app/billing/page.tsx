@@ -1,10 +1,14 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import { display, label } from "@/components/admin/DashboardControls";
 import SectionCard from "@/components/shared/SectionCard";
 import DataTable from "@/components/shared/DataTable";
 import PageHeader from "@/components/shared/PageHeader";
-import LoadingSkeleton, { CardSkeleton } from "@/components/shared/LoadingSkeleton";
+import LoadingSkeleton, {
+  CardSkeleton,
+} from "@/components/shared/LoadingSkeleton";
 import ErrorState from "@/components/shared/ErrorState";
 import StatusBadge from "@/components/shared/StatusBadge";
 import KpiCard from "@/components/admin/overview/KpiCard";
@@ -32,12 +36,21 @@ export default function AdminBillingPage() {
       try {
         setLoading(true);
         setError(null);
-        const [revenueRes, subsRes, planLimitsRes, churnRes, trialRes, healthRes] = await Promise.all([
+        const [
+          revenueRes,
+          subsRes,
+          planLimitsRes,
+          churnRes,
+          trialRes,
+          healthRes,
+        ] = await Promise.all([
           adminService.getBillingRevenue(),
           adminService.getBillingSubscriptions({ page: 1, limit: 20 }),
           adminService.getPlanLimits().catch(() => ({ data: null })),
           adminService.getBillingChurn().catch(() => ({ data: null })),
-          adminService.getBillingTrialConversion().catch(() => ({ data: null })),
+          adminService
+            .getBillingTrialConversion()
+            .catch(() => ({ data: null })),
           adminService.getBillingPaymentHealth().catch(() => ({ data: null })),
         ]);
         setRevenue(revenueRes.data ?? revenueRes);
@@ -114,103 +127,168 @@ export default function AdminBillingPage() {
         </div>
       )}
 
+      <SectionCard
+        title="Plan limits"
+        description="Current limits before individual account overrides. Existing work stays available when a quota is reduced."
+        actions={
+          <Link className="admin-stat-pill" href="/product#controls">
+            Manage limits →
+          </Link>
+        }
+      >
+        {Array.isArray(planLimits) && planLimits.length ? (
+          <div className="overflow-auto">
+            <table className="w-full text-sm text-left">
+              <thead>
+                <tr>
+                  {[
+                    "Plan",
+                    "Monthly credits",
+                    "Projects",
+                    "Workflows",
+                    "Skills",
+                    "Profiles",
+                    "Knowledge",
+                    "Memories",
+                    "Spaces",
+                    "Packages",
+                  ].map((title) => (
+                    <th key={title} className="pr-5 py-3 whitespace-nowrap">
+                      {title}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {planLimits.map((row) => (
+                  <tr
+                    key={row.plan}
+                    className="border-t border-[var(--admin-border)]"
+                  >
+                    <td className="py-3 pr-5 whitespace-nowrap">
+                      {row.name || label(row.plan)}
+                    </td>
+                    <td>{display(row.monthlyCredits)}</td>
+                    {[
+                      "projects",
+                      "workflows",
+                      "skills",
+                      "profiles",
+                      "knowledge",
+                      "memories",
+                      "spaces",
+                      "packages",
+                    ].map((key) => (
+                      <td key={key}>
+                        {row.availability?.[
+                          key in (row.availability || {}) ? key : "context"
+                        ] === false
+                          ? "Disabled"
+                          : row.limits?.[key] === undefined
+                            ? "—"
+                            : display(row.limits[key])}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p>Plan limits unavailable.</p>
+        )}
+      </SectionCard>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {planLimits != null && typeof planLimits === "object" && Object.keys(planLimits).length > 0 && (
-          <SectionCard title="Plan Limits">
-            <div className="space-y-2 text-sm">
-              {Array.isArray(planLimits) ? (
-                <pre className="p-3 bg-gray-50 dark:bg-gray-800 rounded-lg overflow-auto max-h-48">
-                  {JSON.stringify(planLimits, null, 2)}
-                </pre>
-              ) : (
-                <ul className="space-y-1">
-                  {Object.entries(planLimits).map(([key, val]) => (
-                    <li key={key} className="flex justify-between gap-2">
-                      <span className="text-gray-600 dark:text-gray-400 capitalize">
-                        {String(key).replace(/([A-Z])/g, " $1").trim()}
-                      </span>
-                      <span className="font-medium text-gray-900 dark:text-white">
-                        {typeof val === "object" ? JSON.stringify(val) : String(val)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </SectionCard>
-        )}
-        {churn != null && typeof churn === "object" && Object.keys(churn).length > 0 && (
-          <SectionCard title="Churn">
-            <div className="space-y-2 text-sm">
-              {Array.isArray(churn) ? (
-                <pre className="p-3 bg-gray-50 dark:bg-gray-800 rounded-lg overflow-auto max-h-48">
-                  {JSON.stringify(churn, null, 2)}
-                </pre>
-              ) : (
-                <ul className="space-y-1">
-                  {Object.entries(churn).map(([key, val]) => (
-                    <li key={key} className="flex justify-between gap-2">
-                      <span className="text-gray-600 dark:text-gray-400 capitalize">
-                        {String(key).replace(/([A-Z])/g, " $1").trim()}
-                      </span>
-                      <span className="font-medium text-gray-900 dark:text-white">
-                        {typeof val === "object" ? JSON.stringify(val) : String(val)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </SectionCard>
-        )}
-        {trialConversion != null && typeof trialConversion === "object" && Object.keys(trialConversion).length > 0 && (
-          <SectionCard title="Trial Conversion">
-            <div className="space-y-2 text-sm">
-              {Array.isArray(trialConversion) ? (
-                <pre className="p-3 bg-gray-50 dark:bg-gray-800 rounded-lg overflow-auto max-h-48">
-                  {JSON.stringify(trialConversion, null, 2)}
-                </pre>
-              ) : (
-                <ul className="space-y-1">
-                  {Object.entries(trialConversion).map(([key, val]) => (
-                    <li key={key} className="flex justify-between gap-2">
-                      <span className="text-gray-600 dark:text-gray-400 capitalize">
-                        {String(key).replace(/([A-Z])/g, " $1").trim()}
-                      </span>
-                      <span className="font-medium text-gray-900 dark:text-white">
-                        {typeof val === "object" ? JSON.stringify(val) : String(val)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </SectionCard>
-        )}
-        {paymentHealth != null && typeof paymentHealth === "object" && Object.keys(paymentHealth).length > 0 && (
-          <SectionCard title="Payment Health">
-            <div className="space-y-2 text-sm">
-              {Array.isArray(paymentHealth) ? (
-                <pre className="p-3 bg-gray-50 dark:bg-gray-800 rounded-lg overflow-auto max-h-48">
-                  {JSON.stringify(paymentHealth, null, 2)}
-                </pre>
-              ) : (
-                <ul className="space-y-1">
-                  {Object.entries(paymentHealth).map(([key, val]) => (
-                    <li key={key} className="flex justify-between gap-2">
-                      <span className="text-gray-600 dark:text-gray-400 capitalize">
-                        {String(key).replace(/([A-Z])/g, " $1").trim()}
-                      </span>
-                      <span className="font-medium text-gray-900 dark:text-white">
-                        {typeof val === "object" ? JSON.stringify(val) : String(val)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </SectionCard>
-        )}
+        {churn != null &&
+          typeof churn === "object" &&
+          Object.keys(churn).length > 0 && (
+            <SectionCard title="Churn">
+              <div className="space-y-2 text-sm">
+                {Array.isArray(churn) ? (
+                  <pre className="p-3 bg-gray-50 dark:bg-gray-800 rounded-lg overflow-auto max-h-48">
+                    {JSON.stringify(churn, null, 2)}
+                  </pre>
+                ) : (
+                  <ul className="space-y-1">
+                    {Object.entries(churn).map(([key, val]) => (
+                      <li key={key} className="flex justify-between gap-2">
+                        <span className="text-gray-600 dark:text-gray-400 capitalize">
+                          {String(key)
+                            .replace(/([A-Z])/g, " $1")
+                            .trim()}
+                        </span>
+                        <span className="font-medium text-gray-900 dark:text-white">
+                          {typeof val === "object"
+                            ? JSON.stringify(val)
+                            : String(val)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </SectionCard>
+          )}
+        {trialConversion != null &&
+          typeof trialConversion === "object" &&
+          Object.keys(trialConversion).length > 0 && (
+            <SectionCard title="Trial Conversion">
+              <div className="space-y-2 text-sm">
+                {Array.isArray(trialConversion) ? (
+                  <pre className="p-3 bg-gray-50 dark:bg-gray-800 rounded-lg overflow-auto max-h-48">
+                    {JSON.stringify(trialConversion, null, 2)}
+                  </pre>
+                ) : (
+                  <ul className="space-y-1">
+                    {Object.entries(trialConversion).map(([key, val]) => (
+                      <li key={key} className="flex justify-between gap-2">
+                        <span className="text-gray-600 dark:text-gray-400 capitalize">
+                          {String(key)
+                            .replace(/([A-Z])/g, " $1")
+                            .trim()}
+                        </span>
+                        <span className="font-medium text-gray-900 dark:text-white">
+                          {typeof val === "object"
+                            ? JSON.stringify(val)
+                            : String(val)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </SectionCard>
+          )}
+        {paymentHealth != null &&
+          typeof paymentHealth === "object" &&
+          Object.keys(paymentHealth).length > 0 && (
+            <SectionCard title="Payment Health">
+              <div className="space-y-2 text-sm">
+                {Array.isArray(paymentHealth) ? (
+                  <pre className="p-3 bg-gray-50 dark:bg-gray-800 rounded-lg overflow-auto max-h-48">
+                    {JSON.stringify(paymentHealth, null, 2)}
+                  </pre>
+                ) : (
+                  <ul className="space-y-1">
+                    {Object.entries(paymentHealth).map(([key, val]) => (
+                      <li key={key} className="flex justify-between gap-2">
+                        <span className="text-gray-600 dark:text-gray-400 capitalize">
+                          {String(key)
+                            .replace(/([A-Z])/g, " $1")
+                            .trim()}
+                        </span>
+                        <span className="font-medium text-gray-900 dark:text-white">
+                          {typeof val === "object"
+                            ? JSON.stringify(val)
+                            : String(val)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </SectionCard>
+          )}
       </div>
 
       <SectionCard title="Subscriptions">
@@ -240,14 +318,18 @@ export default function AdminBillingPage() {
             {
               key: "status",
               label: "Status",
-              render: (value) => <StatusBadge label={String(value || "unknown")} />,
+              render: (value) => (
+                <StatusBadge label={String(value || "unknown")} />
+              ),
             },
             {
               key: "amount",
               label: "Amount",
               render: (value) => (
                 <span className="text-sm font-medium text-gray-900 dark:text-white">
-                  {typeof value === "number" ? formatCurrency(value) : String(value || "N/A")}
+                  {typeof value === "number"
+                    ? formatCurrency(value)
+                    : String(value || "N/A")}
                 </span>
               ),
             },

@@ -3,29 +3,8 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  FiActivity,
-  FiBarChart2,
-  FiBookOpen,
-  FiChevronLeft,
-  FiChevronRight,
-  FiCreditCard,
-  FiFileText,
-  FiGrid,
-  FiMail,
-  FiMessageSquare,
-  FiCpu,
-  FiMonitor,
-  FiMessageCircle,
-  FiSettings,
-  FiShield,
-  FiUsers,
-  FiUserCheck,
-  FiUserPlus,
-  FiZap,
-  FiLayers,
-} from "react-icons/fi";
-import { useAdminAuth } from "@/lib/auth/AdminAuthProvider";
+import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
+import { sections, currentSection } from "./sections";
 
 interface SidebarItem {
   label: string;
@@ -41,31 +20,11 @@ interface SidebarGroup {
 const sidebarGroups: SidebarGroup[] = [
   {
     label: "Workspace",
-    items: [
-      { label: "Overview", path: "/", icon: <FiGrid size={18} /> },
-      { label: "Users", path: "/users", icon: <FiUsers size={18} /> },
-      { label: "Prompts", path: "/prompts", icon: <FiBookOpen size={18} /> },
-      { label: "Analytics", path: "/analytics", icon: <FiBarChart2 size={18} /> },
-    ],
-  },
-  {
-    label: "Operations",
-    items: [
-      { label: "Refine Agent", path: "/refine-chat", icon: <FiMessageSquare size={18} /> },
-      { label: "Personal Brain", path: "/personal-brain", icon: <FiCpu size={18} /> },
-      { label: "Chrome Extension", path: "/extension", icon: <FiZap size={18} /> },
-      { label: "Billing & Plans", path: "/billing", icon: <FiCreditCard size={18} /> },
-      { label: "AI Credits", path: "/credits", icon: <FiLayers size={18} /> },
-      { label: "Community CMS", path: "/community", icon: <FiMessageCircle size={18} /> },
-      { label: "Content & Templates", path: "/content", icon: <FiActivity size={18} /> },
-      { label: "SEO Pages", path: "/seo-pages", icon: <FiFileText size={18} /> },
-      { label: "Feedback", path: "/feedback", icon: <FiMessageSquare size={18} /> },
-      { label: "Creator Platform", path: "/creators", icon: <FiUserCheck size={18} /> },
-      { label: "Email", path: "/email", icon: <FiMail size={18} /> },
-      { label: "System & Security", path: "/system", icon: <FiShield size={18} /> },
-      { label: "Admins", path: "/admins", icon: <FiUserPlus size={18} /> },
-      { label: "Settings", path: "/settings", icon: <FiSettings size={18} /> },
-    ],
+    items: sections.map(({ label, icon: Icon, links }) => ({
+      label,
+      path: links[0][0],
+      icon: <Icon size={18} />,
+    })),
   },
 ];
 
@@ -83,7 +42,6 @@ export default function AdminSidebar({
   setIsExpanded,
 }: AdminSidebarProps) {
   const pathname = usePathname();
-  const { admin } = useAdminAuth();
 
   return (
     <aside
@@ -117,7 +75,11 @@ export default function AdminSidebar({
           className="hidden min-h-[44px] min-w-[44px] items-center justify-center rounded-2xl border border-[color:var(--admin-border)] bg-[color:var(--admin-panel)] text-[color:var(--admin-text-soft)] transition-colors hover:border-[color:var(--admin-border-strong)] hover:text-[color:var(--admin-text)] focus:outline-none focus:ring-2 focus:ring-[color:var(--admin-accent)] focus:ring-offset-2 focus:ring-offset-[color:var(--admin-bg)] lg:inline-flex"
           aria-label={isExpanded ? "Collapse sidebar" : "Expand sidebar"}
         >
-          {isExpanded ? <FiChevronLeft size={18} /> : <FiChevronRight size={18} />}
+          {isExpanded ? (
+            <FiChevronLeft size={18} />
+          ) : (
+            <FiChevronRight size={18} />
+          )}
         </button>
       </div>
 
@@ -133,10 +95,13 @@ export default function AdminSidebar({
               <div className="space-y-1">
                 {group.items.map((item) => {
                   const isActive =
-                    item.path === "/" ? pathname === "/" : pathname.startsWith(item.path);
+                    currentSection(pathname)?.label === item.label;
                   return (
                     <Link
                       key={item.path}
+                      aria-label={item.label}
+                      title={item.label}
+                      aria-current={isActive ? "page" : undefined}
                       href={item.path}
                       onClick={() => setIsMobileMenuOpen?.(false)}
                       className={`group flex min-h-[48px] items-center gap-3 rounded-2xl border px-3 py-3 text-sm font-medium transition-all focus:outline-none focus:ring-2 focus:ring-[color:var(--admin-accent)] focus:ring-offset-2 focus:ring-offset-[color:var(--admin-bg)] ${
@@ -145,37 +110,20 @@ export default function AdminSidebar({
                           : "border-transparent text-[color:var(--admin-text-soft)] hover:border-[color:var(--admin-border)] hover:bg-[color:var(--admin-panel)] hover:text-[color:var(--admin-text)]"
                       }`}
                     >
-                      <span className={`${isActive ? "text-[color:var(--admin-accent-strong)]" : "text-[color:var(--admin-text-faint)] group-hover:text-[color:var(--admin-text)]"}`}>
+                      <span
+                        className={`${isActive ? "text-[color:var(--admin-accent-strong)]" : "text-[color:var(--admin-text-faint)] group-hover:text-[color:var(--admin-text)]"}`}
+                      >
                         {item.icon}
                       </span>
-                      {isExpanded ? <span className="truncate">{item.label}</span> : null}
+                      {isExpanded ? (
+                        <span className="truncate">{item.label}</span>
+                      ) : null}
                     </Link>
                   );
                 })}
               </div>
             </div>
           ))}
-        </div>
-      </div>
-
-      <div className="border-t border-[color:var(--admin-border)] p-3">
-        <div className="rounded-[1.1rem] border border-[color:var(--admin-border)] bg-[color:var(--admin-panel)] p-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[color:var(--admin-accent)] text-sm font-semibold text-white">
-              {(admin?.username || "A").slice(0, 2).toUpperCase()}
-            </div>
-            {isExpanded ? (
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-[color:var(--admin-text)]">
-                  {admin?.username || "Admin"}
-                </p>
-                <div className="mt-1 flex items-center gap-2 text-xs text-[color:var(--admin-text-faint)]">
-                  <FiMonitor size={12} />
-                  <span className="truncate">{admin?.role || "admin"}</span>
-                </div>
-              </div>
-            ) : null}
-          </div>
         </div>
       </div>
     </aside>

@@ -28,7 +28,7 @@ export default function ActivityFeed({ events }: { events: ActivityEvent[] }) {
     <SectionCard
       eyebrow="Events"
       title="Recent activity"
-      description="Live feed of the latest meaningful admin-facing events across the platform."
+
     >
       {events.length === 0 ? (
         <div className="flex flex-col items-center justify-center px-4 py-10 text-center">

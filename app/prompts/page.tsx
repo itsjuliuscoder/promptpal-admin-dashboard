@@ -16,6 +16,7 @@ interface PromptRow {
   _id: string;
   title: string;
   visibility: string;
+  restricted?: boolean;
   isTemplate: boolean;
   updatedAt: string;
   userId?: {
@@ -137,7 +138,7 @@ export default function AdminPromptsPage() {
             <input
               id="prompt-search"
               className="admin-input"
-              placeholder="Search titles, prompt text, or owners"
+              placeholder="Search public prompt titles"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               onKeyDown={(event) => {
@@ -196,7 +197,7 @@ export default function AdminPromptsPage() {
             rowKey={(row) => row._id}
             emptyTitle="No prompts found"
             emptyMessage="No prompts matched the current search query."
-            mobileCardTitle={(row) => (
+            mobileCardTitle={(row) => row.restricted ? "Private prompt" : (
               <Link
                 className="text-[color:var(--admin-text)] hover:text-[color:var(--admin-accent-strong)]"
                 href={`/prompts/${row._id}`}
@@ -220,7 +221,7 @@ export default function AdminPromptsPage() {
                 label: "Title",
                 emphasize: true,
                 width: "34%",
-                render: (value, row) => (
+                render: (value, row) => row.restricted ? "Private prompt" : (
                   <Link
                     className="font-semibold text-[color:var(--admin-text)] transition-colors hover:text-[color:var(--admin-accent-strong)]"
                     href={`/prompts/${row._id}`}

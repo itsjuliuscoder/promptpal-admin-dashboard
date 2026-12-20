@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import ActiveReport from "@/components/admin/ActiveReport";
 import SectionCard from "@/components/shared/SectionCard";
 import PageHeader from "@/components/shared/PageHeader";
 import { CardSkeleton } from "@/components/shared/LoadingSkeleton";
@@ -149,6 +150,7 @@ export default function AdminAnalyticsPage() {
           title="Analytics"
           description="Platform metrics, trends, and insights"
         />
+        <ActiveReport />
         <ErrorState message={error} onRetry={() => window.location.reload()} />
       </div>
     );
@@ -161,6 +163,7 @@ export default function AdminAnalyticsPage() {
         description="Platform metrics, trends, and insights"
       />
 
+      <ActiveReport />
       <SectionCard title="Prompt Usage Trends (Last 30 Days)">
         {usage && usage.length > 0 ? (
           <ResponsiveContainer width="100%" height={300}>
