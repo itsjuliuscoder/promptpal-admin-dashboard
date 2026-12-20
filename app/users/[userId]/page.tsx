@@ -52,21 +52,7 @@ const USE_CASE_LABELS: Record<string, string> = {
   other: "Other",
 };
 
-const OUTPUT_TYPE_LABELS: Record<string, string> = {
-  email: "Email",
-  report: "Report",
-  presentation: "Presentation",
-  analysis: "Analysis",
-  code: "Code",
-  documentation: "Documentation",
-  content: "Content",
-  plan: "Plan",
-  sop: "SOP",
-  research: "Research",
-  tests: "Tests",
-  brainstorms: "Brainstorms",
-  other: "Other",
-};
+
 
 const REFERRAL_SOURCE_LABELS: Record<string, string> = {
   google_search: "Google Search",
@@ -87,10 +73,7 @@ function formatEnumLabel(
   return map[value] || value;
 }
 
-function formatList(values?: string[] | null, map?: Record<string, string>): string {
-  if (!values?.length) return "N/A";
-  return values.map((value) => formatEnumLabel(value, map || {})).join(", ");
-}
+
 
 function getRoleDisplay(preferences?: AdminUserPreferenceSnapshot | null): string {
   if (!preferences?.primaryRole) return "N/A";
@@ -301,6 +284,7 @@ export default function AdminUserProfilePage() {
 
   return (
     <div className="p-6 space-y-6">
+      <Link className="admin-button admin-button-secondary" href={"/product?account="+userId}>Product usage and overrides →</Link>
       <SectionCard title="User Identity">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm text-gray-600 dark:text-gray-400">
           <p><strong>Name:</strong> {profile.name}</p>
@@ -362,24 +346,6 @@ export default function AdminUserProfilePage() {
               Tone: {formatEnumLabel(profile.preferences?.responseTone, { professional: "Professional", casual: "Casual", friendly: "Friendly", formal: "Formal" })}
               {" · "}
               Length: {formatEnumLabel(profile.preferences?.responseLength, { concise: "Concise", medium: "Medium", detailed: "Detailed" })}
-            </p>
-          </div>
-        </div>
-        <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <div className="rounded-xl border border-[color:var(--admin-border)] bg-[color:var(--admin-surface)] p-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-[color:var(--admin-text-soft)]">Work context</p>
-            <dl className="mt-3 space-y-2 text-sm text-[color:var(--admin-text)]">
-              <div><dt className="font-medium">Industry</dt><dd>{profile.workContext?.industry || "N/A"}</dd></div>
-              <div><dt className="font-medium">Primary goal</dt><dd>{profile.workContext?.primaryGoal || "N/A"}</dd></div>
-              <div><dt className="font-medium">Recurring tasks</dt><dd>{profile.workContext?.recurringTasks?.length ? profile.workContext.recurringTasks.join(", ") : "N/A"}</dd></div>
-              <div><dt className="font-medium">Audiences</dt><dd>{profile.workContext?.audiences?.length ? profile.workContext.audiences.join(", ") : "N/A"}</dd></div>
-              <div><dt className="font-medium">Output types</dt><dd>{formatList(profile.workContext?.outputTypes || null, OUTPUT_TYPE_LABELS)}</dd></div>
-            </dl>
-          </div>
-          <div className="rounded-xl border border-[color:var(--admin-border)] bg-[color:var(--admin-surface)] p-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-[color:var(--admin-text-soft)]">Additional context</p>
-            <p className="mt-3 text-sm text-[color:var(--admin-text)]">
-              {profile.workContext?.additionalContext || profile.workContext?.constraints || "N/A"}
             </p>
           </div>
         </div>

@@ -8,7 +8,10 @@ import ActivityFeed from "@/components/admin/overview/ActivityFeed";
 import PageHeader from "@/components/shared/PageHeader";
 import ErrorState from "@/components/shared/ErrorState";
 import SectionCard from "@/components/shared/SectionCard";
-import { adminService, type AdminOverviewData } from "@/lib/services/adminService";
+import {
+  adminService,
+  type AdminOverviewData,
+} from "@/lib/services/adminService";
 
 export default function AdminOverviewPage() {
   const [data, setData] = useState<AdminOverviewData | null>(null);
@@ -36,12 +39,12 @@ export default function AdminOverviewPage() {
         <PageHeader
           eyebrow="Operations"
           title="Overview"
-          description="Platform metrics, status, and recent activity"
+          description="Active users took at least one product action. Each account counts once per period."
         />
         <section className="space-y-4">
           <div className="h-4 w-24 max-w-xs rounded-full bg-[color:var(--admin-panel-muted)]" />
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
-            {Array.from({ length: 5 }).map((_, i) => (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+            {Array.from({ length: 4 }).map((_, i) => (
               <div key={i} className="admin-kpi-card animate-pulse">
                 <div className="mb-3 h-4 w-24 rounded-full bg-[color:var(--admin-panel-muted)]"></div>
                 <div className="h-10 w-20 rounded-full bg-[color:var(--admin-panel-muted)]"></div>
@@ -51,8 +54,8 @@ export default function AdminOverviewPage() {
         </section>
         <section className="space-y-4">
           <div className="h-4 w-28 max-w-xs rounded-full bg-[color:var(--admin-panel-muted)]" />
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
-            {Array.from({ length: 5 }).map((_, i) => (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+            {Array.from({ length: 4 }).map((_, i) => (
               <div key={`p-${i}`} className="admin-kpi-card animate-pulse">
                 <div className="mb-3 h-4 w-24 rounded-full bg-[color:var(--admin-panel-muted)]"></div>
                 <div className="h-8 w-16 rounded-full bg-[color:var(--admin-panel-muted)]"></div>
@@ -86,7 +89,7 @@ export default function AdminOverviewPage() {
         <PageHeader
           eyebrow="Operations"
           title="Overview"
-          description="Platform metrics, status, and recent activity"
+          description="Active users took at least one product action. Each account counts once per period."
         />
         <ErrorState
           title="Failed to load overview"
@@ -97,87 +100,57 @@ export default function AdminOverviewPage() {
     );
   }
 
-  const publicRefineMetric = {
-    key: "public_refine_requests_30d",
-    label: "Public Refine API (30d)",
-    value: data.publicRefineRequests30d ?? 0,
-    unit: undefined,
+  const keyMetrics = data.kpis.filter((k) =>
+    [
+      "total_users",
+      "active_users_24h",
+      "active_users_7d",
+      "active_users_30d",
+    ].includes(k.key),
+  );
+  const captions: Record<string, string> = {
+    total_users: "Registered accounts",
+    active_users_24h: "Last 24 hours",
+    active_users_7d: "Last 7 days",
+    active_users_30d: "Last 30 days",
   };
-  const baseKeyMetrics = data.kpis.slice(0, 4);
-  const keyMetrics = [...baseKeyMetrics, publicRefineMetric];
-  const productUsage = data.kpis.filter((kpi) => kpi.key !== "public_refine_requests_30d").slice(4);
-  const lastUpdatedLabel = lastUpdated
-    ? new Date(lastUpdated).toLocaleTimeString(undefined, {
-        hour: "numeric",
-        minute: "2-digit",
-      })
-    : "Just now";
-
-  const getMetricMeta = (label: string) => {
-    const key = label.toLowerCase();
-    if (key.includes("total users")) {
-      return {
-        caption: "Current registered accounts",
-        tone: "accent" as const,
-        emphasis: "primary" as const,
-      };
-    }
-    if (key.includes("active (24")) {
-      return {
-        caption: "Short-term daily engagement",
-        tone: "success" as const,
-        emphasis: "primary" as const,
-      };
-    }
-    if (key.includes("active (7")) {
-      return {
-        caption: "Weekly active footprint",
-        tone: "neutral" as const,
-        emphasis: "secondary" as const,
-      };
-    }
-    if (key.includes("active (30")) {
-      return {
-        caption: "Monthly retained users",
-        tone: "neutral" as const,
-        emphasis: "secondary" as const,
-      };
-    }
-    if (key.includes("public refine api (30")) {
-      return {
-        caption: "Requests to /api/public/refine",
-        tone: "neutral" as const,
-        emphasis: "secondary" as const,
-      };
-    }
-    if (key.includes("mrr")) {
-      return {
-        caption: "Recurring revenue snapshot",
-        tone: "warning" as const,
-        emphasis: "secondary" as const,
-      };
-    }
-    return {
-      caption: "Platform usage signal",
-      tone: "neutral" as const,
-      emphasis: "secondary" as const,
-    };
+  const labels: Record<string, string> = {
+    active_users_24h: "Daily active users",
+    active_users_7d: "Weekly active users",
+    active_users_30d: "Monthly active users",
   };
+  const productUsage = data.kpis.filter((k) =>
+    [
+      "prompts_created",
+      "total_templates",
+      "total_collections",
+      "total_projects",
+      "total_workflows",
+      "total_skills",
+    ].includes(k.key),
+  );
+  const lastUpdatedLabel = new Date(
+    data.asOf || lastUpdated || Date.now(),
+  ).toLocaleTimeString();
 
   return (
     <div className="admin-page space-y-6">
       <PageHeader
         eyebrow="Operations"
         title="Overview"
-        description="Platform metrics, status, and recent activity"
+        description="Active users took at least one product action. Each account counts once per period."
         metadata={
           <>
-            <span className="admin-stat-pill">Live admin workspace</span>
-            <span className="admin-stat-pill">Last updated {lastUpdatedLabel}</span>
+            <span className="admin-stat-pill">
+              Last updated {lastUpdatedLabel}
+            </span>
           </>
         }
         actions={
-          <button className="admin-button admin-button-secondary" onClick={() => window.location.reload()}>
+          <button
+            className="admin-button admin-button-secondary"
+            onClick={() => window.location.reload()}
+          >
             <FiRefreshCw size={16} />
             Refresh data
           </button>
@@ -188,53 +161,45 @@ export default function AdminOverviewPage() {
         <h2 id="key-metrics-heading" className="admin-eyebrow">
           Key metrics
         </h2>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
-          {keyMetrics.map((kpi, index) => {
-            const meta = getMetricMeta(kpi.label);
-            return (
-              <KpiCard
-                key={kpi.key}
-                label={kpi.label}
-                value={kpi.value}
-                unit={kpi.unit}
-                caption={meta.caption}
-                tone={meta.tone}
-                emphasis={index < 2 ? "primary" : meta.emphasis}
-              />
-            );
-          })}
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+          {keyMetrics.map((kpi) => (
+            <KpiCard
+              key={kpi.key}
+              label={labels[kpi.key] || kpi.label}
+              value={kpi.value ?? "Unavailable"}
+              caption={captions[kpi.key]}
+              tone={kpi.key === "total_users" ? "accent" : "neutral"}
+            />
+          ))}
         </div>
       </section>
-
-      {productUsage.length > 0 ? (
-        <SectionCard
-          eyebrow="Activity posture"
-          title="Product usage"
-          description="Secondary metrics that help explain where usage is concentrated across the platform."
-        >
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
-            {productUsage.map((kpi) => {
-              const meta = getMetricMeta(kpi.label);
-              return (
-                <KpiCard
-                  key={kpi.key}
-                  label={kpi.label}
-                  value={kpi.value}
-                  unit={kpi.unit}
-                  caption={meta.caption}
-                  tone={meta.tone}
-                />
-              );
-            })}
-          </div>
-        </SectionCard>
-      ) : null}
+      <SectionCard
+        title="Product inventory"
+        actions={
+          <a className="admin-stat-pill" href="/product">
+            Manage product →
+          </a>
+        }
+      >
+        <dl className="grid grid-cols-2 gap-5 md:grid-cols-3 xl:grid-cols-6">
+          {productUsage.map((k) => (
+            <div key={k.key}>
+              <dt className="text-sm text-[var(--admin-text-soft)]">
+                {k.key === "prompts_created" ? "Prompts" : k.label}
+              </dt>
+              <dd className="mt-1 text-2xl font-semibold">
+                {k.value?.toLocaleString() ?? "Unavailable"}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </SectionCard>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(320px,0.9fr)]">
         <div>
           <PlatformStatusPanel status={data.platformStatus} />
         </div>
-        <ActivityFeed events={data.activityFeed} />
+        <ActivityFeed events={data.activityFeed.slice(0, 6)} />
       </div>
     </div>
   );

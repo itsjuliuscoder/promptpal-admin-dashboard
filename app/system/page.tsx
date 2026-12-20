@@ -121,7 +121,7 @@ export default function AdminSystemPage() {
     ? Math.floor(overview.platformStatus.apiUptimeSeconds / 60)
     : null;
   const activeUsers30d = overview?.kpis?.find((item: any) =>
-    String(item.label).toLowerCase().includes("active (30d)")
+    item.key === "active_users_30d"
   )?.value;
   const aiProviderCount = Array.isArray(aiHealth?.providers) ? aiHealth.providers.length : 0;
   const avgProviderLatency = Array.isArray(aiHealth?.responseTimes) && aiHealth.responseTimes.length > 0

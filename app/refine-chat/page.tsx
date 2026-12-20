@@ -186,9 +186,8 @@ export default function RefineChatMonitorPage() {
           ) : stats ? (
             <div className="space-y-6">
               <div className="admin-metric-grid">
-                <MetricTile label="Total sessions" value={stats.summary.totalSessions} note="Last 30 days" />
                 <MetricTile label="Sessions (30d)" value={stats.summary.totalSessions} note={`${stats.summary.sessionsToday} sessions today`} />
-                <MetricTile label="Success rate" value={stats.summary.avgQualityScore != null ? `${stats.summary.avgQualityScore}%` : "Unknown"} note="Average quality score" />
+                <MetricTile label="Quality score" value={stats.summary.avgQualityScore != null ? `${stats.summary.avgQualityScore}%` : "Unknown"} note="Average quality score" />
                 <MetricTile label="Unique users" value={stats.summary.uniqueUsers} note="Users who triggered refinement in the selected window" />
               </div>
 
