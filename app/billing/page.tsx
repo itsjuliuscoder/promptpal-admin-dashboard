@@ -298,13 +298,14 @@ export default function AdminBillingPage() {
             {
               key: "userId",
               label: "User",
-              render: (value) => (
-                <span className="text-sm text-gray-600 dark:text-gray-400">
-                  {typeof value === "object" && value !== null
-                    ? value.email || value.name || "Unknown"
-                    : String(value || "Unknown")}
-                </span>
-              ),
+              sortable: false,
+              render: (value) =>
+                value && typeof value === "object" && value._id ? (
+                  <Link href={`/users/${encodeURIComponent(value._id)}`} className="text-[color:var(--admin-accent-strong)] hover:underline">
+                    <span className="block">{value.name || value.email || "Unnamed account"}</span>
+                    {value.name && value.email && <span className="block text-sm text-[color:var(--admin-text-soft)]">{value.email}</span>}
+                  </Link>
+                ) : <span>Account unavailable</span>,
             },
             {
               key: "planName",
