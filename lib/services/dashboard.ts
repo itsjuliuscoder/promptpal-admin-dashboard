@@ -20,6 +20,20 @@ export type Audience = Period & {
   daily: { date: string; users: number }[];
   asOf: string;
 };
+export type PromptCohorts = Period & {
+  asOf: string;
+  signupCount: number;
+  activation: { numerator: number; denominator: number };
+  day1: { numerator: number; denominator: number };
+  day7: { numerator: number; denominator: number };
+  day30: { numerator: number; denominator: number };
+};
+export type OnboardingFunnel = Period & { asOf: string; counts: Record<"opened" | "answers" | "completed" | "skipped", number> };
+export type EventDelivery = {
+  asOf: string;
+  process: { scope: string; startedAt: string; streams: Record<string, { succeeded: number; failed: number; lastSuccess: string | null; lastFailure: string | null }> };
+  sources: { name: string; lastRecordedAt: string | null; records24h: number }[];
+};
 export type Product = Period & {
   page: number;
   total: number;
