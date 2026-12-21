@@ -103,11 +103,11 @@ export default function ActiveReport() {
                 </div>
                 <p className="admin-field-hint mt-2">First-day actions by eligible signups (people can appear in more than one):</p>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  {([["Generated", cohorts.data.generated], ["Autosaved", cohorts.data.autosaved], ["Copied", cohorts.data.copied], ["Reused", cohorts.data.reused], ["Opened tool link", cohorts.data.handoff]] as const).map(([label, metric]) => (
+                  {([["Generated or refined", cohorts.data.generated], ["Autosaved", cohorts.data.autosaved], ["Copied", cohorts.data.copied], ["Reused", cohorts.data.reused], ["Opened tool link", cohorts.data.handoff]] as const).map(([label, metric]) => (
                     <span className="admin-stat-pill" key={label}>{label}: {metric.numerator}/{metric.denominator}</span>
                   ))}
                 </div>
-                <p className="admin-field-hint mt-2">Tool links record a handoff attempt; they do not confirm a paste. Copy, reuse and tool-link tracking begins with the 21 December 2026 release. Older figures have incomplete coverage and cannot be directly compared.</p>
+                <p className="admin-field-hint mt-2">Tool links record a handoff attempt; they do not confirm a paste. Historical event coverage varies. Copy, reuse and tool-link tracking begins with the 21 December 2026 release. Older figures are incomplete and cannot be directly compared.</p>
               </>
             )}
           </div>
