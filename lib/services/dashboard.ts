@@ -27,6 +27,14 @@ export type PromptCohorts = Period & {
   day1: { numerator: number; denominator: number };
   day7: { numerator: number; denominator: number };
   day30: { numerator: number; denominator: number };
+  week1: { numerator: number; denominator: number };
+  week2: { numerator: number; denominator: number };
+  month1: { numerator: number; denominator: number };
+  generated: { numerator: number; denominator: number };
+  autosaved: { numerator: number; denominator: number };
+  copied: { numerator: number; denominator: number };
+  reused: { numerator: number; denominator: number };
+  handoff: { numerator: number; denominator: number };
 };
 export type OnboardingFunnel = Period & { asOf: string; counts: Record<"opened" | "answers" | "completed" | "skipped", number> };
 export type EventDelivery = {
