@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import SectionCard from "@/components/shared/SectionCard";
 import DataTable from "@/components/shared/DataTable";
+import Pagination from "@/components/shared/Pagination";
 import StatusBadge from "@/components/shared/StatusBadge";
 import UserCreditsCard from "@/components/credits/UserCreditsCard";
 import { useAdminAuth } from "@/lib/auth/AdminAuthProvider";
@@ -120,6 +121,11 @@ export default function AdminUserProfilePage() {
   const [profile, setProfile] = useState<AdminUserDetailData["user"] | null>(null);
   const [activityMetrics, setActivityMetrics] = useState<any>(null);
   const [prompts, setPrompts] = useState<any[]>([]);
+  const [promptPage, setPromptPage] = useState(1);
+  const [promptPagination, setPromptPagination] = useState({ total: 0, totalPages: 0 });
+  const [promptsLoading, setPromptsLoading] = useState(true);
+  const [promptsError, setPromptsError] = useState(false);
+  const [promptRetry, setPromptRetry] = useState(0);
   const [sessions, setSessions] = useState<any[]>([]);
   const [billing, setBilling] = useState<any>(null);
   const [activity, setActivity] = useState<any[]>([]);
@@ -139,10 +145,9 @@ export default function AdminUserProfilePage() {
       setLoading(true);
       setError(null);
       try {
-        const [userRes, promptsRes, sessionsRes, billingRes, activityRes, brainRes] =
+        const [userRes, sessionsRes, billingRes, activityRes, brainRes] =
           await Promise.allSettled([
             adminService.getUserById(userId),
-            adminService.getUserPrompts(userId, { page: 1, limit: 5 }),
             adminService.getUserSessions(userId, { page: 1, limit: 5 }),
             adminService.getUserBilling(userId),
             adminService.getUserActivity(userId, { page: 1, limit: 10 }),
@@ -164,9 +169,6 @@ export default function AdminUserProfilePage() {
         }
 
         // Handle optional data (gracefully handle failures)
-        if (promptsRes.status === "fulfilled") {
-          setPrompts(promptsRes.value.data || []);
-        }
         if (sessionsRes.status === "fulfilled") {
           setSessions(sessionsRes.value.data || []);
         }
@@ -193,6 +195,27 @@ export default function AdminUserProfilePage() {
       load();
     }
   }, [userId]);
+
+  useEffect(() => {
+    const page = Number(new URLSearchParams(window.location.search).get("promptsPage"));
+    if (Number.isSafeInteger(page) && page > 0) setPromptPage(page);
+  }, [userId]);
+
+  useEffect(() => {
+    if (!userId) return;
+    let current = true;
+    setPromptsLoading(true);
+    setPromptsError(false);
+    adminService.getUserPrompts(userId, { page: promptPage, limit: 10 })
+      .then((response) => {
+        if (!current) return;
+        setPrompts(response.data || []);
+        setPromptPagination(response.pagination || { total: 0, totalPages: 0 });
+      })
+      .catch(() => { if (current) setPromptsError(true); })
+      .finally(() => { if (current) setPromptsLoading(false); });
+    return () => { current = false; };
+  }, [userId, promptPage, promptRetry]);
 
   if (loading) {
     return <div className="p-6 text-gray-500">Loading user profile...</div>;
@@ -527,14 +550,25 @@ export default function AdminUserProfilePage() {
       )}
 
       <SectionCard title="Prompts">
+        {promptsLoading ? <p>Loading prompts…</p> : promptsError ? (
+          <div role="alert">Unable to load prompts. <button className="admin-button admin-button-secondary" onClick={() => setPromptRetry((n) => n + 1)}>Retry</button></div>
+        ) : <>
         <DataTable
           rows={prompts}
+          rowKey={(row) => row._id}
+          emptyMessage="This user has no prompts."
           columns={[
-            { key: "title", label: "Title" },
+            { key: "title", label: "Title", sortable: false, render: (value, row) =>
+              !row.restricted || admin?.role === "super_admin" ? (
+                <Link className="text-[color:var(--admin-accent-strong)] hover:underline" href={`/prompts/${encodeURIComponent(row._id)}?fromUser=${encodeURIComponent(userId)}&promptsPage=${promptPage}`}>{value}</Link>
+              ) : value },
             { key: "visibility", label: "Visibility" },
-            { key: "updatedAt", label: "Updated" },
+            { key: "updatedAt", label: "Updated", render: (value) => value ? new Date(value).toLocaleString() : "—" },
           ]}
         />
+        <Pagination currentPage={promptPage} totalPages={promptPagination.totalPages} totalItems={promptPagination.total} itemsPerPage={10}
+          onPageChange={(page) => { const url = new URL(window.location.href); url.searchParams.set("promptsPage", String(page)); window.history.replaceState(null, "", url); setPromptPage(page); }} />
+        </>}
       </SectionCard>
 
       <SectionCard title="Sessions">
