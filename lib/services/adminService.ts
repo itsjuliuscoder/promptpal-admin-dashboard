@@ -541,6 +541,35 @@ export interface SeoPageList {
   batches: string[];
 }
 
+// ---------------------------------------------------------------------------
+// "Earn free credits" claims (admin /earn/claims API)
+// ---------------------------------------------------------------------------
+
+export type EarnClaimStatus = "pending" | "approved" | "rejected" | "removed";
+export type EarnClaimAction = "approve" | "reject" | "remove";
+
+export interface EarnClaim {
+  id: string;
+  rewardId: string;
+  rewardTitle?: string;
+  url: string;
+  credits: number;
+  status: EarnClaimStatus;
+  reason: string | null;
+  createdAt: string;
+  reviewedAt: string | null;
+  reviewedByEmail?: string | null;
+  user?: { id: string; name: string | null; email: string | null; plan: string };
+}
+
+export interface EarnClaimsResponse {
+  claims: EarnClaim[];
+  total: number;
+  page: number;
+  limit: number;
+  counts: Record<EarnClaimStatus, number>;
+}
+
 export const adminService = {
   getOverview: async (): Promise<AdminOverviewData> => {
     const response = await axios.get("/admin/overview");
@@ -596,6 +625,14 @@ export const adminService = {
   getCreditUsage: async (months = 6): Promise<{ success: boolean; data: CreditUsageResponse }> => {
     const response = await axios.get("/admin/credits/usage", { params: { months } });
     return response.data;
+  },
+  getEarnClaims: async (params: { status?: EarnClaimStatus | "all"; page?: number; limit?: number }): Promise<EarnClaimsResponse> => {
+    const response = await axios.get("/admin/earn/claims", { params });
+    return response.data.data;
+  },
+  reviewEarnClaim: async (claimId: string, action: EarnClaimAction, reason?: string): Promise<{ claim: EarnClaim; granted: boolean }> => {
+    const response = await axios.post(`/admin/earn/claims/${claimId}/${action}`, { reason });
+    return response.data.data;
   },
   requestUserDeleteCode: async (userId: string) => {
     const response = await axios.post(`/admin/users/${userId}/delete-code`);

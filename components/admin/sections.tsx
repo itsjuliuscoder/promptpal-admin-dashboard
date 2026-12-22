@@ -38,6 +38,7 @@ export const sections = [
     links: [
       ["/billing", "Billing & plans"],
       ["/credits", "AI credits"],
+      ["/earn-claims", "Earn credits claims"],
     ],
   },
   {
