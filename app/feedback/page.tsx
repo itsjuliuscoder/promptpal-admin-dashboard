@@ -14,11 +14,19 @@ import {
   type AdminFeedbackCreatePayload,
   type AdminFeedbackItem,
   type AdminFeedbackUpdatePayload,
+  type PromptFeedbackSummary,
 } from "@/lib/services/adminService";
 
 const categories = ["general", "feature-request", "bug-report"] as const;
 const priorities = ["low", "medium", "high"] as const;
 const statuses = ["open", "in-progress", "resolved", "closed"] as const;
+
+const sources = [
+  { value: "prompt_milestone", label: "First and second prompts" },
+  { value: "user", label: "Help form" },
+  { value: "public", label: "Public form" },
+  { value: "admin_created", label: "Admin-created" },
+] as const;
 
 const emptyCreateForm: AdminFeedbackCreatePayload = {
   category: "general",
@@ -73,6 +81,8 @@ export default function AdminFeedbackPage() {
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [sourceFilter, setSourceFilter] = useState("");
+  const [promptSummary, setPromptSummary] = useState<PromptFeedbackSummary[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage] = useState(20);
   const [pagination, setPagination] = useState<{
@@ -92,6 +102,7 @@ export default function AdminFeedbackPage() {
         q: search || undefined,
         category: categoryFilter || undefined,
         status: statusFilter || undefined,
+        source: sourceFilter || undefined,
       });
       setFeedback(response.feedback || []);
       setPagination(response.pagination || null);
@@ -106,6 +117,14 @@ export default function AdminFeedbackPage() {
   useEffect(() => {
     loadFeedback(1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // The list still works without the summary, so a failure only hides it.
+  useEffect(() => {
+    adminService
+      .getPromptFeedbackSummary()
+      .then((response) => setPromptSummary(response.summary || []))
+      .catch((err) => console.error("Failed to load prompt feedback summary", err));
   }, []);
 
   const openDetail = async (item: AdminFeedbackItem) => {
@@ -139,6 +158,7 @@ export default function AdminFeedbackPage() {
     setSearch("");
     setCategoryFilter("");
     setStatusFilter("");
+    setSourceFilter("");
     setCurrentPage(1);
     setTimeout(() => loadFeedback(1), 0);
   };
@@ -207,6 +227,8 @@ export default function AdminFeedbackPage() {
         }
       />
 
+      <PromptFeedbackOverview summary={promptSummary} />
+
       <FilterBar>
         <div className="grid gap-4 lg:grid-cols-[1fr_auto_auto]">
           <input
@@ -227,7 +249,13 @@ export default function AdminFeedbackPage() {
             Reset
           </button>
         </div>
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-3">
+          <select className="admin-select" aria-label="Source" value={sourceFilter} onChange={(event) => setSourceFilter(event.target.value)}>
+            <option value="">All sources</option>
+            {sources.map((source) => (
+              <option key={source.value} value={source.value}>{source.label}</option>
+            ))}
+          </select>
           <select className="admin-select" value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}>
             <option value="">All categories</option>
             {categories.map((category) => (
@@ -380,6 +408,45 @@ export default function AdminFeedbackPage() {
   );
 }
 
+function PromptFeedbackOverview({ summary }: { summary: PromptFeedbackSummary[] }) {
+  if (!summary.some((entry) => entry.shown > 0)) return null;
+  return (
+    <section aria-label="Feedback after first and second prompts" className="grid gap-4 lg:grid-cols-2">
+      {summary.map((entry) => (
+        <div key={entry.promptNumber} className="rounded-lg border border-[color:var(--admin-border)] bg-[color:var(--admin-panel)] p-5">
+          <h2 className="font-bold text-[color:var(--admin-text)]">
+            {entry.promptNumber === 1 ? "After the first prompt" : "After the second prompt"}
+          </h2>
+          <p className="mt-1 text-sm text-[color:var(--admin-text-soft)]">
+            {entry.answered} of {entry.shown} people answered, {entry.skipped} skipped
+          </p>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <AnswerCounts title="Does it solve their problem?" rows={entry.solved} />
+            <AnswerCounts title="How they feel" rows={entry.feelings} />
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function AnswerCounts({ title, rows }: { title: string; rows: PromptFeedbackSummary["solved"] }) {
+  const total = rows.reduce((sum, row) => sum + row.count, 0);
+  return (
+    <div>
+      <p className="admin-eyebrow">{title}</p>
+      <dl className="mt-2 space-y-1 text-sm text-[color:var(--admin-text)]">
+        {rows.map((row) => (
+          <div key={row.id} className="flex justify-between gap-3">
+            <dt>{row.label}</dt>
+            <dd className="tabular-nums">{row.count}{total ? ` (${Math.round((row.count / total) * 100)}%)` : ""}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
 function FeedbackModal({
   open,
   title,
@@ -401,7 +468,7 @@ function FeedbackModal({
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4">
-      <div className="w-full max-w-3xl rounded-lg border border-[color:var(--admin-border)] bg-[color:var(--admin-surface)] shadow-xl">
+      <div className="w-full max-w-3xl rounded-lg border border-[color:var(--admin-border)] bg-[color:var(--admin-panel)] shadow-xl">
         <div className="flex items-center justify-between border-b border-[color:var(--admin-border)] px-6 py-4">
           <h2 className="text-xl font-bold text-[color:var(--admin-text)]">{title}</h2>
           <button className="admin-button admin-button-secondary" onClick={onClose}>Close</button>
@@ -460,7 +527,7 @@ function FeedbackDetailForm({
         <div className="grid gap-3 text-sm md:grid-cols-2">
           <p><strong>User:</strong> {userLabel(feedback)}</p>
           <p><strong>Submitted:</strong> {formatDate(feedback.createdAt)}</p>
-          <p><strong>Source:</strong> {formatLabel(feedback.source || "user")}</p>
+          <p><strong>Source:</strong> {sources.find((source) => source.value === (feedback.source || "user"))?.label}</p>
           <p><strong>Resolved:</strong> {feedback.resolvedAt ? formatDate(feedback.resolvedAt) : "N/A"}</p>
         </div>
         <div className="mt-4">
