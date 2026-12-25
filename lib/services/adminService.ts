@@ -328,7 +328,7 @@ export interface AdminFeedbackItem {
   priority: "low" | "medium" | "high";
   status: "open" | "in-progress" | "resolved" | "closed";
   adminNotes?: string;
-  source?: "user" | "public" | "admin_created";
+  source?: "user" | "public" | "admin_created" | "prompt_milestone";
   metadata?: Record<string, unknown>;
   resolvedAt?: string | null;
   statusUpdatedAt?: string | null;
@@ -338,6 +338,16 @@ export interface AdminFeedbackItem {
   surveySections?: { title: string; items: string[] }[];
   createdAt: string;
   updatedAt: string;
+}
+
+/** One card's results: shown after a person's first (1) or second (2) prompt. */
+export interface PromptFeedbackSummary {
+  promptNumber: 1 | 2;
+  shown: number;
+  answered: number;
+  skipped: number;
+  feelings: { id: string; label: string; count: number }[];
+  solved: { id: string; label: string; count: number }[];
 }
 
 export type AdminFeedbackCreatePayload = Pick<
@@ -832,6 +842,10 @@ export const adminService = {
         totalPages: number;
       };
     };
+  },
+  getPromptFeedbackSummary: async () => {
+    const response = await axios.get("/admin/feedback/prompt-summary");
+    return response.data as { success: boolean; summary: PromptFeedbackSummary[] };
   },
   getFeedbackById: async (feedbackId: string) => {
     const response = await axios.get(`/admin/feedback/${feedbackId}`);
