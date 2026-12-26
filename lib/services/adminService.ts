@@ -336,8 +336,29 @@ export interface AdminFeedbackItem {
   survey?: Record<string, unknown>;
   /** The survey answers as readable sections, sent with a single item. */
   surveySections?: { title: string; items: string[] }[];
+  /** Who should write next. Absent until the team first replies. */
+  waitingFor?: "team" | "user";
+  /** Replies in both directions, sent with a single item. */
+  conversation?: FeedbackConversation;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface FeedbackReply {
+  id: string;
+  from: "team" | "user";
+  text: string;
+  at: string;
+  /** Whether a team reply went out by email. */
+  email: "none" | "pending" | "sent" | "failed";
+  adminName: string | null;
+}
+
+export interface FeedbackConversation {
+  /** Where a reply goes. `reason` is set when this feedback can't be answered. */
+  recipient: { inApp: boolean; email: string | null; reason: string | null };
+  waitingFor: "team" | "user" | null;
+  replies: FeedbackReply[];
 }
 
 /** One card's results: shown after a person's first (1) or second (2) prompt. */
@@ -891,6 +912,15 @@ export const adminService = {
   createFeedback: async (payload: AdminFeedbackCreatePayload) => {
     const response = await axios.post("/admin/feedback", payload);
     return response.data as { success: boolean; feedback: AdminFeedbackItem; message?: string };
+  },
+  /** `clientId` names this reply, so sending it again doesn't add or email it twice. */
+  replyToFeedback: async (feedbackId: string, payload: { text: string; clientId: string }) => {
+    const response = await axios.post(`/admin/feedback/${feedbackId}/replies`, payload);
+    return response.data as { success: boolean; conversation: FeedbackConversation };
+  },
+  resendFeedbackReplyEmail: async (feedbackId: string, replyId: string) => {
+    const response = await axios.post(`/admin/feedback/${feedbackId}/replies/${replyId}/email`);
+    return response.data as { success: boolean; conversation: FeedbackConversation };
   },
   updateFeedback: async (feedbackId: string, payload: AdminFeedbackUpdatePayload) => {
     const response = await axios.patch(`/admin/feedback/${feedbackId}`, payload);
