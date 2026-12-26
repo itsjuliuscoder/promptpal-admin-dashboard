@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { FiEdit3, FiPlus, FiRefreshCw, FiRotateCcw, FiSearch } from "react-icons/fi";
 import DataTable from "@/components/shared/DataTable";
 import ErrorState from "@/components/shared/ErrorState";
@@ -14,6 +14,8 @@ import {
   type AdminFeedbackCreatePayload,
   type AdminFeedbackItem,
   type AdminFeedbackUpdatePayload,
+  type FeedbackConversation,
+  type FeedbackReply,
   type PromptFeedbackSummary,
 } from "@/lib/services/adminService";
 
@@ -27,6 +29,14 @@ const sources = [
   { value: "public", label: "Public form" },
   { value: "admin_created", label: "Admin-created" },
 ] as const;
+
+const replyFilters = [
+  { value: "wrote_back", label: "Wrote back" },
+  { value: "none", label: "Not answered" },
+  { value: "answered", label: "Answered" },
+] as const;
+
+const REPLY_MAX = 5000;
 
 const emptyCreateForm: AdminFeedbackCreatePayload = {
   category: "general",
@@ -61,6 +71,14 @@ function userLabel(feedback: AdminFeedbackItem) {
   return feedback.userId?.email || feedback.userId?.name || "Deleted user";
 }
 
+function replyState(feedback: AdminFeedbackItem) {
+  const category: string = feedback.category;
+  if (feedback.source === "admin_created" || category === "account-deletion") return { label: "Can't reply", variant: "info" as const };
+  if (feedback.waitingFor === "team") return { label: "Wrote back", variant: "error" as const };
+  if (feedback.waitingFor === "user") return { label: "Answered", variant: "success" as const };
+  return { label: "Not answered", variant: "warning" as const };
+}
+
 function metadataPreview(metadata?: Record<string, unknown>) {
   if (!metadata || Object.keys(metadata).length === 0) return "No metadata";
   return JSON.stringify(metadata, null, 2);
@@ -82,6 +100,7 @@ export default function AdminFeedbackPage() {
   const [categoryFilter, setCategoryFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [sourceFilter, setSourceFilter] = useState("");
+  const [replyFilter, setReplyFilter] = useState("");
   const [promptSummary, setPromptSummary] = useState<PromptFeedbackSummary[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage] = useState(20);
@@ -103,6 +122,7 @@ export default function AdminFeedbackPage() {
         category: categoryFilter || undefined,
         status: statusFilter || undefined,
         source: sourceFilter || undefined,
+        reply: replyFilter || undefined,
       });
       setFeedback(response.feedback || []);
       setPagination(response.pagination || null);
@@ -159,6 +179,7 @@ export default function AdminFeedbackPage() {
     setCategoryFilter("");
     setStatusFilter("");
     setSourceFilter("");
+    setReplyFilter("");
     setCurrentPage(1);
     setTimeout(() => loadFeedback(1), 0);
   };
@@ -177,6 +198,14 @@ export default function AdminFeedbackPage() {
     } finally {
       setSaving(false);
     }
+  };
+
+  /** A sent reply updates the open item and its row without touching unsaved triage changes. */
+  const applyConversation = (feedbackId: string, conversation: FeedbackConversation) => {
+    const update = <T extends AdminFeedbackItem>(item: T): T =>
+      item._id === feedbackId ? { ...item, waitingFor: conversation.waitingFor ?? undefined } : item;
+    setFeedback((current) => current.map(update));
+    setSelectedFeedback((current) => (current?._id === feedbackId ? { ...update(current), conversation } : current));
   };
 
   const handleUpdate = async () => {
@@ -249,7 +278,13 @@ export default function AdminFeedbackPage() {
             Reset
           </button>
         </div>
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          <select className="admin-select" aria-label="Reply" value={replyFilter} onChange={(event) => setReplyFilter(event.target.value)}>
+            <option value="">Any reply state</option>
+            {replyFilters.map((filter) => (
+              <option key={filter.value} value={filter.value}>{filter.label}</option>
+            ))}
+          </select>
           <select className="admin-select" aria-label="Source" value={sourceFilter} onChange={(event) => setSourceFilter(event.target.value)}>
             <option value="">All sources</option>
             {sources.map((source) => (
@@ -322,11 +357,15 @@ export default function AdminFeedbackPage() {
                 key: "status",
                 label: "Status",
                 sortable: true,
+                // The reply state shares this column; one more would push the table off laptop screens.
                 render: (_value, item: AdminFeedbackItem) => (
-                  <StatusBadge
-                    label={formatLabel(item.status)}
-                    variant={item.status === "resolved" || item.status === "closed" ? "success" : "error"}
-                  />
+                  <span className="inline-flex flex-col items-start gap-1 whitespace-nowrap">
+                    <StatusBadge
+                      label={formatLabel(item.status)}
+                      variant={item.status === "resolved" || item.status === "closed" ? "success" : "error"}
+                    />
+                    <StatusBadge {...replyState(item)} />
+                  </span>
                 ),
               },
               {
@@ -401,6 +440,7 @@ export default function AdminFeedbackPage() {
             form={editForm}
             setForm={setEditForm}
             error={modalError}
+            onConversation={(conversation) => applyConversation(selectedFeedback._id, conversation)}
           />
         )}
       </FeedbackModal>
@@ -514,11 +554,13 @@ function FeedbackDetailForm({
   form,
   setForm,
   error,
+  onConversation,
 }: {
   feedback: AdminFeedbackItem;
   form: AdminFeedbackUpdatePayload;
   setForm: React.Dispatch<React.SetStateAction<AdminFeedbackUpdatePayload>>;
   error: string | null;
+  onConversation: (conversation: FeedbackConversation) => void;
 }) {
   return (
     <div className="space-y-5">
@@ -557,13 +599,130 @@ function FeedbackDetailForm({
         </details>
       </div>
 
+      {feedback.conversation && (
+        <Conversation key={feedback._id} feedbackId={feedback._id} conversation={feedback.conversation} onChange={onConversation} />
+      )}
+
       <div className="grid gap-4 md:grid-cols-3">
         <SelectField label="Category" value={form.category || feedback.category} onChange={(value) => setForm((current) => ({ ...current, category: value as AdminFeedbackUpdatePayload["category"] }))} options={categories} />
         <SelectField label="Priority" value={form.priority || feedback.priority} onChange={(value) => setForm((current) => ({ ...current, priority: value as AdminFeedbackUpdatePayload["priority"] }))} options={priorities} />
         <SelectField label="Status" value={form.status || feedback.status} onChange={(value) => setForm((current) => ({ ...current, status: value as AdminFeedbackUpdatePayload["status"] }))} options={statuses} />
       </div>
-      <TextAreaField label="Admin notes" value={form.adminNotes ?? feedback.adminNotes ?? ""} rows={4} onChange={(value) => setForm((current) => ({ ...current, adminNotes: value }))} />
+      <TextAreaField label="Admin notes (never shown to the person)" value={form.adminNotes ?? feedback.adminNotes ?? ""} rows={4} onChange={(value) => setForm((current) => ({ ...current, adminNotes: value }))} />
     </div>
+  );
+}
+
+function requestError(err: unknown, fallback: string) {
+  return (err as { response?: { data?: { error?: string } } })?.response?.data?.error || fallback;
+}
+
+/** Replies in both directions, and the box to answer from. Separate from saving triage. */
+function Conversation({
+  feedbackId,
+  conversation,
+  onChange,
+}: {
+  feedbackId: string;
+  conversation: FeedbackConversation;
+  onChange: (conversation: FeedbackConversation) => void;
+}) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // The same text keeps its id, so trying again after a lost connection can't send it twice.
+  const attempt = useRef({ text: "", clientId: "" });
+  const { recipient, replies } = conversation;
+  const destination = [recipient.inApp && "their PromptPal account", recipient.email].filter(Boolean).join(" and ");
+
+  const run = async (request: () => Promise<{ conversation: FeedbackConversation }>, fallback: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      onChange((await request()).conversation);
+      return true;
+    } catch (err) {
+      setError(requestError(err, fallback));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const send = async () => {
+    const message = text.trim();
+    if (attempt.current.text !== message) attempt.current = { text: message, clientId: crypto.randomUUID() };
+    const sent = await run(() => adminService.replyToFeedback(feedbackId, attempt.current), "The reply was not sent. Please try again.");
+    if (sent) {
+      attempt.current = { text: "", clientId: "" };
+      setText("");
+    }
+  };
+
+  return (
+    <section aria-label="Conversation" className="space-y-4 rounded-lg border border-[color:var(--admin-border)] p-4">
+      <h3 className="admin-eyebrow">Conversation</h3>
+      {replies.length > 0 && (
+        <ol className="space-y-3">
+          {replies.map((reply) => (
+            <ReplyItem
+              key={reply.id}
+              reply={reply}
+              inApp={recipient.inApp}
+              canRetry={!recipient.reason && !busy}
+              onRetry={() => run(() => adminService.resendFeedbackReplyEmail(feedbackId, reply.id), "The email was not sent. Please try again.")}
+            />
+          ))}
+        </ol>
+      )}
+      {recipient.reason ? (
+        <p className="text-sm text-[color:var(--admin-text-soft)]">{recipient.reason}</p>
+      ) : (
+        <div className="space-y-2">
+          <label className="grid gap-2 text-sm">
+            <span className="font-semibold text-[color:var(--admin-text)]">Reply</span>
+            <textarea
+              className="admin-input min-h-24 resize-y"
+              rows={4}
+              maxLength={REPLY_MAX}
+              value={text}
+              disabled={busy}
+              onChange={(event) => setText(event.target.value)}
+            />
+          </label>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-[color:var(--admin-text-soft)]">
+              Goes to {destination}, signed &ldquo;PromptPal team&rdquo;.
+              {!recipient.inApp && " They have no account, so any answer goes to support@promptpal.app."}
+            </p>
+            <button type="button" className="admin-button admin-button-primary" disabled={busy || !text.trim()} onClick={send}>
+              {busy ? "Sending..." : "Send reply"}
+            </button>
+          </div>
+        </div>
+      )}
+      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+    </section>
+  );
+}
+
+function ReplyItem({ reply, inApp, canRetry, onRetry }: { reply: FeedbackReply; inApp: boolean; canRetry: boolean; onRetry: () => void }) {
+  const team = reply.from === "team";
+  const unsent = team && (reply.email === "failed" || reply.email === "pending");
+  return (
+    <li className="rounded-lg border border-[color:var(--admin-border)] p-3 text-sm">
+      <p className="text-[color:var(--admin-text-soft)]">
+        <strong className="text-[color:var(--admin-text)]">{team ? reply.adminName || "PromptPal team" : "They wrote"}</strong> · {formatDate(reply.at)}
+        {team && reply.email === "sent" && " · Emailed"}
+      </p>
+      <p className="mt-1 whitespace-pre-wrap break-words text-[color:var(--admin-text)]">{reply.text}</p>
+      {unsent && (
+        <p className="mt-2 flex flex-wrap items-center gap-3 text-red-700">
+          {inApp ? "Email not sent. They can still read this in PromptPal." : "Email not sent, so this person has not received it."}
+          <button type="button" className="font-semibold underline disabled:opacity-60" disabled={!canRetry} onClick={onRetry}>Try again</button>
+        </p>
+      )}
+    </li>
   );
 }
 
